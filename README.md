@@ -1,57 +1,97 @@
 # EasyBWT-server-client
 
-This is a small package with the purpose of computing Burrows-Wheeler transformations
-of DNA sequences.
-You will be able to host a server able to accept requests from a client using the command prompt.
-In this folder you will find 3 scripts: **EasyBWT.py** is the script for the computation of the BWT and its reversion 
-and in principle it could be used all for non-DNA strings but server and client will be restricted to DNA only; 
-**server.py** is the script that will make you able to host and handle requests from clients using parallel computing; 
-**client.py** is the script used by the final user on the command line to request trasformation or decription of BWTs.
-Note that you will need a python version greater than 3.10 for this program to work.
+A Python implementation of the [Burrows-Wheeler transform](https://en.wikipedia.org/wiki/Burrows%E2%80%93Wheeler_transform) (BWT) for DNA sequences, with a server that computes transformations on request and a command-line client.
 
-# SERVER SETUP:
-1) Make sure that server.py is in the same folder as EasyBWT.py
-2) If *config.txt* is not in the folder you can manually create it or run the server and it will be
-created automatically by it
-3) In config.txt modify the host to your custom IP address (default: localhost), you can also choose a
-custom port (default: 16384), just be sure that it is an open port on your router.
-4) The terminator character is "#" because "$" was messing with Windows Powershell but you can choose to use the "$" by
-modifying the variable *terminator* in EasyBWT.py and the class variable self.terminator in server.py, just be aware 
-that it needs to be a non-alphabetic character.
-5) Within your shell go to the folder containing the scripts and start the server with the command:
-"python server.py", your server is now on and waiting for clients to connect and make requests.
+The BWT rearranges a sequence so that it can be compressed and searched efficiently, and it is reversible. Read aligners such as BWA and Bowtie are based on it.
 
-# CLIENT USAGE: 
-Note that **client.py** does not need to be in the same folder as server.py.
-The client will allow you to connect to a server by specifying host and port then you can choose to transform a DNA
-sequence in its BWT by using the option -t/-transform or to reverse a BWT with -r/-reverse and optionally you can choose
-to save the output by using -s/-save. The **output.txt** file will be saved in the same folder of the client.
-If you want you can provide the path of a fasta or txt file containing the sequence you want to transform/reverse, if 
-provided with a fasta file be sure that it has a header line if not add at the start of the file ">some_text" and save it.
-Note that the options must be provided in the order host-port-trasform/reverse-save otherwise the program will not work.
+## Features
 
-Examples:
+- Computes the BWT of a sequence through its suffix array, and reverses it
+- Serves several clients at once, with one process per request
+- Reads sequences from the command line, FASTA files or text files
+- Checks that the input is valid DNA
 
-1) **python client.py localhost 16384 -t CAGAGCTCATGAC -save**
+| File | Purpose |
+|---|---|
+| `EasyBWT.py` | Computes and reverses the BWT; can also be used on its own with any alphabetic string |
+| `server.py` | Receives requests and returns the results |
+| `client.py` | Sends requests from the command line |
+| `config.txt` | Host and port of the server |
+| `wuhan.fasta` | Example sequence: the SARS-CoV-2 reference genome (29,903 bases) |
 
-This line will connect to the ip localhost on port 16384, transform the sequence in BWT and save the output
+## Requirements
 
-output: CGCGCA#TGTAACA
+Python 3.10 or later and NumPy:
 
-2) **python client.py localhost 16384 -reverse CGCGCA#TGTAACA -s**
+```bash
+git clone https://github.com/KevinDelGaudio/EasyBWT-server-client.git
+cd EasyBWT-server-client
+pip install numpy
+```
 
-This will reverse the BWT and save the output in a file.
+## Starting the server
 
-output: CAGAGCTCATGAC#
+```bash
+python server.py
+```
 
-3) **python client.py localhost 16384 -t "your_dir/wuhan.fasta"**
+By default the server listens on `localhost:16384`. To change this, edit `config.txt`, which is created automatically if it is missing:
 
-This will read the file wuhan.fasta and compute the BWT, if the file is in the same folder as client.py you can just
-write wuhan.fasta. Remember to put the path between quotation marks " or '. 
-This command won't save the output in a file. 
+```
+host = localhost
+port = 16384
+```
 
-4) **python client.py localhost 16384 -r output.txt -save**
+To accept connections from other computers, set `host` to the IP address of the server and make sure that the port is open. The connection has no encryption or authentication, so use it only on a network you trust.
 
-This command will take the output.txt file in the same folder as the client and reverse the BWT then save again the new
-output in the file output.txt.
+## Using the client
 
+```
+python client.py <host> <port> <operation> <sequence or file> [-s]
+```
+
+| Option | Meaning |
+|---|---|
+| `-t`, `-transform` | Compute the BWT of a sequence |
+| `-r`, `-reverse` | Recover the original sequence from its BWT |
+| `-s`, `-save` | Optional: save the result to `output.txt` in the current folder, replacing any existing file |
+
+The arguments must follow this order. `client.py` does not need the other scripts and can run on a different computer.
+
+### Examples
+
+Transform a sequence and save the result:
+
+```console
+$ python client.py localhost 16384 -t CAGAGCTCATGAC -s
+
+OUTPUT: CGCGCA#TGTAACA
+
+Output saved in output.txt
+```
+
+Reverse it, reading the BWT from the saved file:
+
+```console
+$ python client.py localhost 16384 -r output.txt
+
+OUTPUT: CAGAGCTCATGAC#
+```
+
+Transform a whole genome from a FASTA file:
+
+```bash
+python client.py localhost 16384 -t wuhan.fasta -s
+```
+
+On this genome the transform takes several seconds, and reversing it takes longer.
+
+## Notes
+
+- **Input:** only the letters A, C, G and T are accepted, in upper or lower case. Ambiguous bases such as N are rejected.
+- **FASTA files:** they must contain a single sequence. The first line is always treated as the header and skipped.
+- **Terminator:** the end of the sequence is marked with `#` rather than the usual `$`, which has a special meaning in PowerShell. To change it, edit `terminator` in `EasyBWT.py` and `self.terminator` in `server.py`; it must not be a letter.
+
+## Author
+
+Kevin Del Gaudio
